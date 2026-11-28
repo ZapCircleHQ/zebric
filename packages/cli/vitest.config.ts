@@ -13,6 +13,7 @@ export default defineConfig({
   resolve: {
     alias: {
       '@zebric/runtime-node': resolve(__dirname, '../runtime-node/src/index.ts'),
+      'create-zebric': resolve(__dirname, '../create-zebric/src/project.ts'),
     },
   },
 })

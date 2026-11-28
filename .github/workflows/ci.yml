@@ -192,6 +192,7 @@ jobs:
           pnpm --filter @zebric/runtime-worker build
           pnpm --filter @zebric/runtime-node build
           pnpm --filter @zebric/agent build
+          pnpm --filter create-zebric build
 
       - name: Run tests
         run: |
@@ -200,6 +201,7 @@ jobs:
           pnpm --filter @zebric/runtime-node test
           pnpm --filter @zebric/runtime-worker test
           pnpm --filter @zebric/cli test
+          pnpm --filter create-zebric test
           pnpm --filter @zebric/notifications test
 
       - name: Verify shared Node and Workers contracts
