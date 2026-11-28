@@ -11,6 +11,7 @@
       "@zebric/runtime-simulator",
       "@zebric/react-simulator",
       "@zebric/cli",
+      "create-zebric",
       "@zebric/notifications",
       "@zebric/observability",
       "@zebric/plugin-sdk",

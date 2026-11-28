@@ -192,6 +192,7 @@ jobs:
           pnpm --filter @zebric/runtime-worker build
           pnpm --filter @zebric/runtime-node build
           pnpm --filter @zebric/agent build
+          pnpm --filter create-zebric build
 
       - name: Run tests
         run: |
@@ -200,6 +201,7 @@ jobs:
           pnpm --filter @zebric/runtime-node test
           pnpm --filter @zebric/runtime-worker test
           pnpm --filter @zebric/cli test
+          pnpm --filter create-zebric test
           pnpm --filter @zebric/notifications test
 
       - name: Verify shared Node and Workers contracts
@@ -378,6 +380,9 @@ jobs:
       - name: Build packages
         run: pnpm build
 
+      - name: Verify standalone CLI first-app journey
+        run: pnpm test:cli-app
+
       - name: Test task-tracker blueprint parse
         run: |
           echo "Testing task-tracker blueprint..."
@@ -501,6 +506,12 @@ jobs:
       - name: Smoke test tutorial checkpoints
         run: pnpm -C packages/docs smoke:tutorial-ops
 
+      - name: Install Chromium for human-and-agent tutorial
+        run: pnpm --filter @zebric/runtime-node exec playwright install --with-deps chromium
+
+      - name: Smoke test shared human and agent action
+        run: pnpm smoke:human-agent
+
       - name: Link check built docs
         uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
         with:
@@ -510,6 +521,8 @@ jobs:
             --root-dir packages/docs/dist
             --exclude ^https://docs\.zebric\.dev/
             --exclude '^http://(localhost|127\.0\.0\.1)(:[0-9]+)?(/.*)?$'
+            --exclude '^https://github\.com/modelcontextprotocol/ext-apps/blob/main/examples/basic-host/package\.json$'
+            --exclude '^https://github\.com/modelcontextprotocol/ext-apps/blob/main/specification/2026-01-26/apps\.mdx$'
             packages/docs/dist/**/*.html
 
   all-checks:
