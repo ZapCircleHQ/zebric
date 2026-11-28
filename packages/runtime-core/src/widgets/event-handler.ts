@@ -30,12 +30,29 @@ export function resolveWidgetEvent(
   const page = blueprint.pages.find((p) => p.path === req.page)
   if (!page?.widget) return null
 
-  const handler = (page.widget as any)[`on_${req.event}`]
+  const widget = page.widget
+  const handlerKey = `on_${req.event}`
+  if (!Object.hasOwn(widget, handlerKey)) return null
+  const handler = widget[handlerKey]
   if (!handler?.update) return null
+
+  // The browser identifies the row, but the blueprint determines its entity.
+  const entity = req.event === 'column_rename' ? widget.column_entity : widget.entity
+  if (!entity || req.row.entity !== entity) return null
+
+  // A dynamic update key may only name a field exposed by this control.
+  if (Object.hasOwn(handler.update, '$field')) {
+    const field = req.ctx?.field
+    const allowedFields = req.event === 'toggle'
+      ? widget.card?.toggles?.map(toggle => toggle.field) ?? []
+      : req.event === 'column_rename' ? [widget.column_label || 'name'] : []
+    if (typeof field !== 'string' || !allowedFields.includes(field)
+      || ['__proto__', 'constructor', 'prototype'].includes(field)) return null
+  }
 
   const update = buildUpdatePayload(handler.update, row, req.ctx || {})
   return {
-    entity: req.row.entity,
+    entity,
     id: req.row.id,
     update,
     workflow: handler.workflow,

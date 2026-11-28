@@ -80,6 +80,10 @@ export async function handleLookupSearch(
   }
 
   const session = deps.sessionManager ? await deps.sessionManager.getSession(request) : null
+  const configuredPage = blueprint.pages.find(candidate => candidate.path === page)!
+  if (!session && configuredPage.auth !== 'none' && configuredPage.auth !== 'optional') {
+    return { status: 401, body: { error: 'Authentication required' } }
+  }
 
   try {
     const records = await deps.queryExecutor.search(config.entity, config.search, params.q ?? '', {
@@ -93,12 +97,11 @@ export async function handleLookupSearch(
       label: formatDisplay(r, config.display, config.search),
     }))
     return { status: 200, body: { results } }
-  } catch (err) {
+  } catch {
     return {
       status: 500,
       body: {
         error: 'Search failed',
-        details: err instanceof Error ? err.message : 'Unknown error'
       }
     }
   }

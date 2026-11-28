@@ -21,6 +21,8 @@ Entity routes are pluralized with a trailing `s` (for example, `Issue` -> `/api/
 
 Requests can authenticate via session cookies or API keys. API-key actors must have the operation-specific entity scope described below.
 
+Failed entity requests return `{ "error": "<Operation> failed" }`. For client errors (`4xx`, such as validation, access denied or not found), the response also includes a `details` string explaining the problem. Server errors (`5xx`) omit `details` so database and runtime internals are not exposed; the full error is written to the server log. Node and Workers behave the same way.
+
 ## Query Parameters
 
 List endpoints support pagination:

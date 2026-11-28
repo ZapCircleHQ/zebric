@@ -7,7 +7,7 @@ function blueprint(widget?: Record<string, any>): Blueprint {
     version: '1',
     project: { name: 'test', version: '1', runtime: { min_version: '1' } },
     entities: [],
-    pages: [{ path: '/tasks', title: 'Tasks', widget } as any],
+    pages: [{ path: '/tasks', title: 'Tasks', widget: widget ? { entity: 'Task', ...widget } : undefined } as any],
   }
 }
 
@@ -36,6 +36,18 @@ describe('resolveWidgetEvent', () => {
       update: { status: 'done', position: 2, previousStatus: 'doing' },
       workflow: 'task-moved',
     })
+  })
+
+  it('binds column renames to the configured entity and label field', () => {
+    const configured = blueprint({
+      kind: 'board', column_entity: 'Column', column_label: 'name',
+      on_column_rename: { update: { '$field': '$value' } },
+    })
+    const req = { page: '/tasks', event: 'column_rename', row: { entity: 'Column', id: '1' },
+      ctx: { field: 'name', value: 'Done' } }
+    expect(resolveWidgetEvent(configured, req, {})).toMatchObject({ entity: 'Column', update: { name: 'Done' } })
+    expect(resolveWidgetEvent(configured, { ...req, row: { entity: 'Task', id: '1' } }, {})).toBeNull()
+    expect(resolveWidgetEvent(configured, { ...req, ctx: { field: 'ownerId', value: 'attacker' } }, {})).toBeNull()
   })
 
   it('returns null for pages and events without a configured update', () => {

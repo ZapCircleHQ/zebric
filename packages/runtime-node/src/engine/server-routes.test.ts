@@ -468,6 +468,51 @@ describe('registerAPIRoutes access context', () => {
     const response = await app.request('/api/items')
     expect(response.status).toBe(403)
   })
+
+  it('keeps 4xx error details so clients can correct the request', async () => {
+    const app = new Hono()
+    registerAPIRoutes(app, {
+      blueprint,
+      sessionManager: { getSession: async () => null } as any,
+      queryExecutor: { execute: async () => { throw new Error('Access denied: Cannot read Item') } } as any,
+      apiKeys: new Map(),
+    })
+
+    const body = await (await app.request('/api/items')).json()
+    expect(body).toEqual({ error: 'List failed', details: 'Access denied: Cannot read Item' })
+  })
+
+  it('omits internal error details from 5xx entity API responses', async () => {
+    const internal = new Error('SQLITE_ERROR: no such column: items.secret_col')
+    const fail = async () => { throw internal }
+    const app = new Hono()
+    registerAPIRoutes(app, {
+      blueprint,
+      sessionManager: { getSession: async () => ({ user: { id: 'user-1' } }) } as any,
+      queryExecutor: { execute: fail, findById: fail, create: fail, update: fail, delete: fail } as any,
+      apiKeys: new Map(),
+    })
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    try {
+      const json = { 'content-type': 'application/json' }
+      const responses = await Promise.all([
+        app.request('/api/items'),
+        app.request('/api/items/item-1'),
+        app.request('/api/items', { method: 'POST', headers: json, body: '{}' }),
+        app.request('/api/items/item-1', { method: 'PUT', headers: json, body: '{}' }),
+        app.request('/api/items/item-1', { method: 'DELETE' }),
+      ])
+      for (const response of responses) {
+        expect(response.status).toBe(500)
+        const text = await response.text()
+        expect(text).not.toContain('SQLITE_ERROR')
+        expect(JSON.parse(text)).not.toHaveProperty('details')
+      }
+    } finally {
+      errorSpy.mockRestore()
+    }
+  })
 })
 
 describe('registerActionRoutes', () => {

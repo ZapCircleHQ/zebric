@@ -13,6 +13,7 @@ function blueprint(): Blueprint {
       {
         path: '/orders/new',
         title: 'New order',
+        auth: 'optional',
         form: {
           entity: 'Order',
           fields: [{
@@ -31,6 +32,7 @@ function blueprint(): Blueprint {
       {
         path: '/customers',
         title: 'Customers',
+        auth: 'none',
         widget: {
           kind: 'lookup',
           entity: 'Customer',
@@ -126,6 +128,15 @@ describe('handleLookupSearch', () => {
     ] } })
   })
 
+  it.each([undefined, 'required'] as const)('enforces page authentication (%s)', async (auth) => {
+    const configured = blueprint()
+    configured.pages[1].auth = auth
+    const executor = queryExecutor()
+    const result = await handleLookupSearch(configured, { page: '/customers' }, request, { queryExecutor: executor })
+    expect(result).toEqual({ status: 401, body: { error: 'Authentication required' } })
+    expect(executor.search).not.toHaveBeenCalled()
+  })
+
   it('uses an empty query and null session by default', async () => {
     const executor = queryExecutor({ search: vi.fn().mockResolvedValue([]) })
 
@@ -138,10 +149,8 @@ describe('handleLookupSearch', () => {
     )
   })
 
-  it.each([
-    [new Error('database unavailable'), 'database unavailable'],
-    ['failure', 'Unknown error'],
-  ])('returns a safe error when search fails', async (error, details) => {
+  it.each([new Error('SELECT secret FROM private_table'), 'failure'])(
+    'returns a safe error when search fails', async (error) => {
     const executor = queryExecutor({ search: vi.fn().mockRejectedValue(error) })
 
     const result = await handleLookupSearch(
@@ -150,7 +159,7 @@ describe('handleLookupSearch', () => {
 
     expect(result).toEqual({
       status: 500,
-      body: { error: 'Search failed', details },
+      body: { error: 'Search failed' },
     })
   })
 })
