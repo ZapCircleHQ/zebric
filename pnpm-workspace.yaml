@@ -21,3 +21,7 @@ overrides:
   'sharp@^0.35.0': '>=0.35.5 <0.36'
   'esbuild@0.27': '>=0.28.1 <0.29'
   'postcss-selector-parser@6': '>=7.1.6 <8'
+  'happy-dom@20': '>=21.0.4 <22'
+  'minimatch@10': '>=11.0.1 <12'
+  # Astro's WASM compiler pairs emnapi core 1.11.3 with the matching runtime.
+  '@napi-rs/wasm-runtime@1.2.4>@emnapi/runtime': '1.11.3'
