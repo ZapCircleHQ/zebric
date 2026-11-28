@@ -1,5 +1,12 @@
 # @zebric/runtime-simulator
 
+## 0.11.1
+
+### Patch Changes
+
+- Updated dependencies [a6b420d]
+  - @zebric/runtime-core@0.11.1
+
 ## 0.11.0
 
 ### Patch Changes
