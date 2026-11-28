@@ -1,5 +1,12 @@
 # @zebric/agent
 
+## 0.11.0
+
+### Patch Changes
+
+- @zebric/runtime-core@0.11.0
+  - @zebric/runtime-node@0.11.0
+
 ## 0.10.0
 
 ### Minor Changes

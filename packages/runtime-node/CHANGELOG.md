@@ -1,5 +1,14 @@
 # @zebric/runtime-node
 
+## 0.11.0
+
+### Patch Changes
+
+- @zebric/notifications@0.11.0
+  - @zebric/observability@0.11.0
+  - @zebric/runtime-core@0.11.0
+  - @zebric/runtime-hono@0.11.0
+
 ## 0.10.0
 
 ### Minor Changes
