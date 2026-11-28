@@ -1,5 +1,12 @@
 # @zebric/mcp-apps
 
+## 0.11.0
+
+### Patch Changes
+
+- @zebric/mcp-server@0.11.0
+  - @zebric/runtime-core@0.11.0
+
 ## 0.10.0
 
 ### Minor Changes
