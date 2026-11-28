@@ -6,8 +6,8 @@ Command-line tools for Zebric. Start a development server or validate your bluep
 
 ```bash
 npm install -g @zebric/cli
-# or use without installing:
-npx @zebric/cli <command>
+# or use without installing (the package provides the `zebric` command):
+npx --package @zebric/cli zebric <command>
 ```
 
 ## Commands
@@ -15,10 +15,12 @@ npx @zebric/cli <command>
 ### `zebric init [directory]`
 
 Create the quickstart app in a new or empty directory, without prompts or an
-automatic dependency install:
+automatic dependency install. To start without the CLI installed, use
+[`create-zebric`](https://www.npmjs.com/package/create-zebric), which creates the
+same starter:
 
 ```bash
-npx @zebric/cli init my-app
+npm create zebric@latest my-app
 cd my-app
 npm install
 npm run validate

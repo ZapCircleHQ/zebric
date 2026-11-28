@@ -9,5 +9,5 @@ export function resolveBlueprintPath(path?: string, cwd = process.cwd()): string
   if (candidates.length > 1) {
     throw new Error('Both blueprint.toml and blueprint.json exist. Use --blueprint <path> to choose which app to run or check.')
   }
-  throw new Error('Blueprint file not found: expected blueprint.toml or blueprint.json in the current directory. Use --blueprint <path>, or run zebric init in an empty directory.')
+  throw new Error('Blueprint file not found: expected blueprint.toml or blueprint.json in the current directory. Use --blueprint <path>, or run npm create zebric@latest <directory> to create an app.')
 }

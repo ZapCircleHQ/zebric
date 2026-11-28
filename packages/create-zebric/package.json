@@ -1,0 +1,58 @@
+{
+  "name": "create-zebric",
+  "version": "0.10.0",
+  "description": "Create a Zebric app: npm create zebric@latest my-app",
+  "type": "module",
+  "bin": {
+    "create-zebric": "./dist/index.js"
+  },
+  "main": "./dist/project.js",
+  "types": "./dist/project.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/project.d.ts",
+      "import": "./dist/project.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.test.*",
+    "templates",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "license": "MIT",
+  "author": "Jeff Linwood",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ZapCircleHQ/zebric.git",
+    "directory": "packages/create-zebric"
+  },
+  "keywords": [
+    "zebric",
+    "create",
+    "starter",
+    "blueprint"
+  ],
+  "homepage": "https://github.com/ZapCircleHQ/zebric#readme",
+  "bugs": {
+    "url": "https://github.com/ZapCircleHQ/zebric/issues"
+  },
+  "scripts": {
+    "build": "rm -rf dist tsconfig.tsbuildinfo && tsc",
+    "dev": "tsc --watch",
+    "test": "vitest run",
+    "clean": "rm -rf dist"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.17",
+    "typescript": "^6.0.3",
+    "vitest": "^4.1.12"
+  }
+}

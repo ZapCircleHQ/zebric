@@ -21,6 +21,6 @@ describe('Blueprint discovery', () => {
     expect(resolveBlueprintPath('elsewhere.toml', directory)).toBe(join(directory, 'elsewhere.toml'))
   })
   it('explains how to recover when neither file exists', () => {
-    expect(() => resolveBlueprintPath(undefined, directory)).toThrow('zebric init')
+    expect(() => resolveBlueprintPath(undefined, directory)).toThrow('npm create zebric')
   })
 })

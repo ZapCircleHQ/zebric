@@ -15,7 +15,7 @@ You'll need Node.js 22 or above. Zebric's CI and published images use Node.js 24
 ## Create a Project
 
 ```bash
-npx @zebric/cli init my-app
+npm create zebric@latest my-app
 cd my-app
 npm install
 npm run validate
@@ -25,9 +25,10 @@ npm run dev
 Open http://localhost:3000. You'll see three sample posts. Continue with
 [creating your first post](#create-your-first-post) below.
 
-`init` creates the Blueprint, package scripts, README, and `.gitignore` without
+The starter includes the Blueprint, package scripts, README, and `.gitignore` without
 installing dependencies. It requires a new or empty directory and never prompts.
-Omit `my-app` to use the current empty directory. No AI credential is needed.
+Use `.` instead of `my-app` for the current empty directory. `zebric init` in
+`@zebric/cli` creates the same starter. No AI credential is needed.
 
 ## Create the Files Manually
 

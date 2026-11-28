@@ -26,19 +26,32 @@ function run(args, cwd) {
   }
 }
 
+// Run the npm commands the docs publish. A blackholed registry proves they resolve the packed packages.
+function npm(args, cwd) {
+  const env = { ...environment, npm_config_registry: 'http://127.0.0.1:9/', npm_config_offline: 'true', npm_config_update_notifier: 'false' }
+  try {
+    return execFileSync('npm', args, { cwd, env, encoding: 'utf8', timeout: 60000, killSignal: 'SIGKILL', stdio: 'pipe' })
+  } catch (error) {
+    process.stderr.write(String(error.stdout ?? '') + String(error.stderr ?? ''))
+    throw new Error(`npm ${args.join(' ')} failed (${error.status ?? error.code ?? error.signal})`)
+  }
+}
+
 try {
   mkdirSync(artifacts)
   mkdirSync(bootstrap)
   const overrides = {}
-  for (const name of ['runtime-core', 'runtime-hono', 'notifications', 'observability', 'runtime-node', 'cli']) {
+  for (const name of ['runtime-core', 'runtime-hono', 'notifications', 'observability', 'runtime-node', 'create-zebric', 'cli']) {
+    const packageName = name === 'create-zebric' ? name : `@zebric/${name}`
     run(['pack', '--pack-destination', artifacts], join(root, 'packages', name))
-    const tarballs = readdirSync(artifacts).filter(file => file.startsWith(`zebric-${name}-`) && file.endsWith('.tgz'))
-    assert.equal(tarballs.length, 1, `Expected one ${name} package`)
-    overrides[`@zebric/${name}`] = `file:${join(artifacts, tarballs[0])}`
+    const prefix = `${packageName.replace('@', '').replace('/', '-')}-`
+    const tarballs = readdirSync(artifacts).filter(file => file.startsWith(prefix) && /^\d/.test(file.slice(prefix.length)) && file.endsWith('.tgz'))
+    assert.equal(tarballs.length, 1, `Expected one ${packageName} package`)
+    overrides[packageName] = `file:${join(artifacts, tarballs[0])}`
   }
   writeFileSync(join(bootstrap, 'package.json'), JSON.stringify({
     name: 'zebric-first-app-smoke', private: true, type: 'module',
-    dependencies: { '@zebric/cli': overrides['@zebric/cli'] },
+    dependencies: { '@zebric/cli': overrides['@zebric/cli'], 'create-zebric': overrides['create-zebric'] },
   }, null, 2))
   // Never resolve a Zebric package from the registry or link workspace sources.
   writeFileSync(join(bootstrap, '.npmrc'), '@zebric:registry=http://127.0.0.1:9/\n')
@@ -47,7 +60,13 @@ try {
   if (process.env.ZEBRIC_PACKAGE_SMOKE_OFFLINE === '1') install.push('--offline')
   process.stdout.write('Installing packed CLI in a standalone consumer...\n')
   run(install, bootstrap)
-  assert.match(run(['exec', 'zebric', 'init', consumer], bootstrap), /Next steps:/)
+  // Exactly the documented entrypoints: `npm create zebric` and `npx --package @zebric/cli zebric`.
+  assert.match(npm(['create', 'zebric', '--', consumer], bootstrap), new RegExp(`Next steps:\\n {2}cd "${consumer.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"`))
+  assert.equal(npm(['exec', '--package', '@zebric/cli', '--', 'zebric', '--version'], bootstrap).trim(), JSON.parse(readFileSync(join(root, 'packages/cli/package.json'), 'utf8')).version)
+  for (const tarball of readdirSync(artifacts)) {
+    const listing = execFileSync('tar', ['-tzf', join(artifacts, tarball)], { encoding: 'utf8' })
+    assert.doesNotMatch(listing, /\.test\./, `${tarball} must not publish test files`)
+  }
   const fixture = readFileSync(join(root, 'packages/docs/public/quickstart/blueprint.toml'), 'utf8')
   assert.equal(readFileSync(join(consumer, 'blueprint.toml'), 'utf8'), fixture, 'Packed init must generate the documented app')
   const generated = JSON.parse(readFileSync(join(consumer, 'package.json'), 'utf8'))
@@ -71,7 +90,7 @@ try {
   const jsonOnly = join(temporary, 'json-only')
   const jsonServer = await start(port, origin, jsonOnly)
   await jsonServer.stop()
-  process.stdout.write('CLI first app passed: packed init, install, diagnostics, validate, seed, auth, form save, reload, restart and persistence.\n')
+  process.stdout.write('CLI first app passed: npm create zebric, npx --package, packed init, install, diagnostics, validate, seed, auth, form save, reload, restart and persistence.\n')
 } finally {
   rmSync(temporary, { recursive: true, force: true })
 }
@@ -101,7 +120,7 @@ function verifyFailures() {
     fails([command, '--blueprint', 'missing.toml'], /missing.toml/)
     const empty = join(temporary, `empty-${command}`)
     mkdirSync(empty)
-    fails([command], /zebric init/, empty)
+    fails([command], /npm create zebric/, empty)
   }
   const inPlace = join(temporary, 'in-place')
   mkdirSync(inPlace)

@@ -10,7 +10,7 @@ const fixturePath = new URL('../public/quickstart/blueprint.toml', import.meta.u
 
 test('README, quickstart, CLI starter, and downloadable first-app Blueprint stay identical', async () => {
   const fixture = (await readFile(fixturePath, 'utf8')).trim()
-  assert.equal((await readFile(new URL('../../cli/templates/blueprint.toml', import.meta.url), 'utf8')).trim(), fixture, 'CLI starter drifted from the documented Blueprint')
+  assert.equal((await readFile(new URL('../../create-zebric/templates/blueprint.toml', import.meta.url), 'utf8')).trim(), fixture, 'create-zebric starter drifted from the documented Blueprint')
   for (const path of [quickStartPath, new URL('../../../README.md', import.meta.url)]) {
     const markdown = await readFile(path, 'utf8')
     const match = markdown.match(/```toml\n([\s\S]*?)\n```/)
