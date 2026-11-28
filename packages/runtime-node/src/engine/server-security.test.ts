@@ -1,6 +1,8 @@
 import { describe, it, expect, vi } from 'vitest'
 import {
   applyRateLimiting,
+  getClientIp,
+  parseForwardedIp,
   initApiKeys,
   resolveApiKeySession,
   resolveAgentAttribution,
@@ -11,6 +13,16 @@ import type { Blueprint } from '@zebric/runtime-core'
 import { Hono } from 'hono'
 
 describe('applyRateLimiting', () => {
+  it('does not let forged forwarding headers bypass the rate limit', async () => {
+    const app = new Hono()
+    const store = new Map<string, { count: number; resetAt: number }>()
+    app.use('*', async (c, next) => applyRateLimiting(c, store, { max: 1 }) ?? next())
+    app.get('/', c => c.json({ ok: true }))
+    expect((await app.request('/', { headers: { 'x-forwarded-for': '198.51.100.1' } })).status).toBe(200)
+    expect((await app.request('/', { headers: { 'x-forwarded-for': '198.51.100.2' } })).status).toBe(429)
+    expect(store.size).toBe(1)
+  })
+
   it('returns the common retryable error envelope and Retry-After header', async () => {
     const app = new Hono()
     const store = new Map<string, { count: number; resetAt: number }>()
@@ -28,6 +40,68 @@ describe('applyRateLimiting', () => {
       },
     })
   })
+})
+
+describe('getClientIp', () => {
+  const context = (peer: string, forwarded?: string) => ({
+    env: { incoming: { socket: { remoteAddress: peer } } },
+    req: { header: () => forwarded },
+  }) as any
+
+  it('uses the socket address unless the peer is explicitly trusted', () => {
+    expect(getClientIp(context('198.51.100.1', '203.0.113.2'))).toBe('198.51.100.1')
+  })
+
+  it('walks trusted proxies from right to left and ignores spoofed prefixes', () => {
+    expect(getClientIp(context('127.0.0.1', '203.0.113.9, 198.51.100.1, 10.0.0.1'),
+      ['127.0.0.1', '10.0.0.1'])).toBe('198.51.100.1')
+  })
+
+  it('falls back to the peer for invalid forwarding chains', () => {
+    expect(getClientIp(context('127.0.0.1', 'garbage'), ['127.0.0.1'])).toBe('127.0.0.1')
+  })
+
+  it('ignores client-prepended junk left of the proxy-appended address', () => {
+    // A client sends `X-Forwarded-For: garbage`; the proxy appends the real
+    // address. The client must keep its own bucket, not share the proxy's.
+    expect(getClientIp(context('127.0.0.1', 'garbage, 198.51.100.1'), ['127.0.0.1'])).toBe('198.51.100.1')
+    expect(getClientIp(context('127.0.0.1', '<script>, 203.0.113.9, 198.51.100.1, 10.0.0.1'),
+      ['127.0.0.1', '10.0.0.1'])).toBe('198.51.100.1')
+  })
+
+  it('stops at an invalid hop instead of trusting entries beyond it', () => {
+    expect(getClientIp(context('127.0.0.1', '203.0.113.9, garbage, 10.0.0.1'),
+      ['127.0.0.1', '10.0.0.1'])).toBe('10.0.0.1')
+  })
+
+  it('accepts forwarding entries that include ports or bracketed IPv6', () => {
+    expect(getClientIp(context('127.0.0.1', '198.51.100.1:51234'), ['127.0.0.1'])).toBe('198.51.100.1')
+    expect(getClientIp(context('127.0.0.1', '[2001:db8::1]:443'), ['127.0.0.1'])).toBe('2001:db8::1')
+    expect(getClientIp(context('127.0.0.1', '2001:db8::2'), ['127.0.0.1'])).toBe('2001:db8::2')
+  })
+
+  it('returns the leftmost hop when every forwarded entry is a trusted proxy', () => {
+    expect(getClientIp(context('127.0.0.1', '10.0.0.2, 10.0.0.1'),
+      ['127.0.0.1', '10.0.0.1', '10.0.0.2'])).toBe('10.0.0.2')
+  })
+})
+
+describe('parseForwardedIp', () => {
+  it.each([
+    ['198.51.100.1', '198.51.100.1'],
+    [' 198.51.100.1 ', '198.51.100.1'],
+    ['198.51.100.1:8080', '198.51.100.1'],
+    ['::1', '::1'],
+    ['[::1]', '::1'],
+    ['[::1]:80', '::1'],
+  ])('parses %j', (entry, expected) => {
+    expect(parseForwardedIp(entry)).toBe(expected)
+  })
+
+  it.each(['', 'unknown', 'garbage', '198.51.100.1:', '[198.51.100.1]:80', '999.1.1.1', '::1:80x'])(
+    'rejects %j', (entry) => {
+      expect(parseForwardedIp(entry)).toBeUndefined()
+    })
 })
 
 function makeBlueprint(auth?: any): Blueprint {

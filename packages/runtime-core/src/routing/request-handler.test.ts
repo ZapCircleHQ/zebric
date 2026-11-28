@@ -779,7 +779,7 @@ describe('RequestHandler', () => {
   })
 
   describe('IP extraction', () => {
-    it('extracts IP from x-forwarded-for header', async () => {
+    function auditedHandler() {
       const logSpy = vi.fn()
       const handler = new RequestHandler({
         blueprint,
@@ -793,24 +793,41 @@ describe('RequestHandler', () => {
         },
         auditLogger: { log: logSpy },
       })
-
       const page: Page = {
         path: '/tasks',
         title: 'Tasks',
         layout: 'list',
         queries: { tasks: { entity: 'Task' } },
       } as any
-      const match = makeMatch(page)
+      return { handler, logSpy, match: makeMatch(page) }
+    }
+
+    it('ignores client-supplied forwarding headers in audit records', async () => {
+      const { handler, logSpy, match } = auditedHandler()
       const request = makeRequest({
         headers: {
           accept: 'application/json',
           'x-forwarded-for': '203.0.113.50, 70.41.3.18',
+          'x-real-ip': '203.0.113.51',
         },
       })
 
       await handler.handleGet(match, request)
       expect(logSpy).toHaveBeenCalledWith(
-        expect.objectContaining({ ipAddress: '203.0.113.50' })
+        expect.objectContaining({ ipAddress: 'unknown' })
+      )
+    })
+
+    it('records the client IP resolved by the runtime', async () => {
+      const { handler, logSpy, match } = auditedHandler()
+      const request = {
+        ...makeRequest({ headers: { accept: 'application/json', 'x-forwarded-for': '203.0.113.50' } }),
+        clientIp: '198.51.100.7',
+      }
+
+      await handler.handleGet(match, request)
+      expect(logSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ ipAddress: '198.51.100.7' })
       )
     })
   })

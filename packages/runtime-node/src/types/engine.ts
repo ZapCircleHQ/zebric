@@ -52,6 +52,8 @@ export interface DevConfig {
   rateLimit?: {
     max?: number
     windowMs?: number
+    /** Socket peer IPs allowed to supply X-Forwarded-For. Empty by default. */
+    trustedProxyIps?: string[]
   }
 }
 

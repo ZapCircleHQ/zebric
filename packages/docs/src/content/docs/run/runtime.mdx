@@ -45,6 +45,25 @@ const engine = new ZebricEngine({
 await engine.start()
 ```
 
+### Behind a Reverse Proxy
+
+Node resolves the client IP from the socket peer and ignores `X-Forwarded-For`
+and `X-Real-IP` unless the request arrives from a trusted proxy. That one
+resolved address drives rate limiting, trace spans and audit records. List your
+proxy's socket addresses to trust its forwarding header:
+
+```typescript
+dev: {
+  rateLimit: { trustedProxyIps: ['10.0.0.1'] },
+}
+```
+
+The header is read right to left: trusted proxies are skipped, the first other
+address is the client, and the walk stops at any entry that is not an IP, so
+values a client prepends cannot be used. See the
+[runtime-node README](https://github.com/ZapCircleHQ/zebric/tree/main/packages/runtime-node#client-ip-and-reverse-proxies)
+for details.
+
 ### Database Options
 
 **SQLite** (default):
@@ -229,6 +248,8 @@ see the [Workers guide](/run/cloudflare/).
 ### Audit Logging
 
 Security events are written as JSON to `./data/audit.log` (configurable). Events include authentication attempts, access control denials, CSRF violations, data access, and suspicious activity. Each entry includes timestamp, event type, severity, user context, and sanitized metadata.
+
+The recorded `ipAddress` is the runtime-resolved client IP: the socket peer on Node (or the forwarded client when the peer is a [trusted proxy](#behind-a-reverse-proxy)), and `CF-Connecting-IP` on Workers. Client-supplied forwarding headers are never recorded as the IP. When no trusted address is available, `ipAddress` is `unknown`.
 
 Sensitive fields (passwords, tokens, API keys) are automatically redacted.
 

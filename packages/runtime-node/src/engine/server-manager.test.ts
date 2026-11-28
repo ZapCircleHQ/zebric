@@ -7,6 +7,7 @@ import { createLogger } from '@zebric/observability'
 import type { LogRecord } from '@zebric/observability'
 import { ServerManager } from './server-manager.js'
 import { initApiKeys } from './server-security.js'
+import { getInjectedClientIpFromRequest } from '@zebric/runtime-core'
 import { WorkflowManager } from '../workflows/workflow-manager.js'
 import type { WorkflowJob, Workflow } from '../workflows/types.js'
 
@@ -814,5 +815,33 @@ describe('observability: request to workflow correlation', () => {
     expect(workflowCompletedLog?.context.executionId).toBe(job.context.trace?.executionId)
 
     expect(completedJob?.status).toBe('completed')
+  })
+})
+
+describe('client IP resolution', () => {
+  async function resolvedIp(config: Record<string, any>, peer: string, forwarded?: string) {
+    let seen: string | undefined
+    const sm = new ServerManager(stubDeps({
+      config,
+      blueprintAdapter: {
+        handle: async (request: Request) => {
+          seen = getInjectedClientIpFromRequest(request)
+          return new Response('ok')
+        },
+      },
+    }))
+    const app = initApp(sm)
+    const headers: Record<string, string> = forwarded ? { 'x-forwarded-for': forwarded } : {}
+    await app.request('/some-page', { headers }, { incoming: { socket: { remoteAddress: peer } } })
+    return seen
+  }
+
+  it('hands the socket address to page handlers and ignores forged forwarding headers', async () => {
+    expect(await resolvedIp({}, '198.51.100.20', '203.0.113.50')).toBe('198.51.100.20')
+  })
+
+  it('resolves the forwarded client when the peer is a configured proxy', async () => {
+    const config = { dev: { rateLimit: { trustedProxyIps: ['10.0.0.1'] } } }
+    expect(await resolvedIp(config, '10.0.0.1', '203.0.113.50, 198.51.100.21')).toBe('198.51.100.21')
   })
 })

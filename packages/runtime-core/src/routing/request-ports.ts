@@ -35,6 +35,8 @@ export interface HttpRequest {
   url: string
   headers: Record<string, string | string[] | undefined>
   body?: any
+  /** Client IP resolved by the runtime from a trusted source; never from raw headers. */
+  clientIp?: string
 }
 
 /**

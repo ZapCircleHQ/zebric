@@ -141,6 +141,12 @@ every dependency. Node's admin server, filesystem audit logger and blueprint hot
 reload are not Worker services. Rate limiting and other Cloudflare bindings need
 explicit application integration.
 
+**Client IP.** Audit records take the client address from `CF-Connecting-IP`,
+which Cloudflare's edge sets and overwrites on every request. `X-Forwarded-For`
+and `X-Real-IP` are ignored. Under `wrangler dev`, or when another Worker calls
+yours through a service binding, the header may be missing or set by the caller,
+so treat local audit IPs as untrusted.
+
 Plan retention and monitoring for audit/event history, command receipts,
 delivered outbox entries and durable job records. Live Mode has its own automatic
 change-journal retention, but that does not prune every runtime table. Long-lived

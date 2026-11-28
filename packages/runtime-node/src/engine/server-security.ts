@@ -2,6 +2,7 @@ import type { Context } from 'hono'
 import { agentApiError } from './agent-api-error.js'
 import { getCookie, setCookie } from 'hono/cookie'
 import { createHash, randomUUID } from 'node:crypto'
+import { isIP } from 'node:net'
 import { injectCsrfTokenIntoRequest, type Blueprint, type AuthenticatedActor, type UserSession } from '@zebric/runtime-core'
 
 export interface ApiKeyCredential {
@@ -33,21 +34,45 @@ export function createApiKeyRegistry(
   return new Map(entries.map(({ token, credential }) => [apiKeyVerifier(token), credential]))
 }
 
-export function getClientIp(c: Context): string {
-  const forwarded = c.req.header('x-forwarded-for')
-  if (forwarded) {
-    return forwarded.split(',')[0]?.trim() || 'unknown'
-  }
+/**
+ * Normalize one X-Forwarded-For entry to a bare IP. Accepts `1.2.3.4`,
+ * `1.2.3.4:5678`, `::1` and `[::1]:80`; anything else is not an address.
+ */
+export function parseForwardedIp(entry: string): string | undefined {
+  const value = entry.trim()
+  if (isIP(value)) return value
+  const bracketed = /^\[([^\]]+)\](?::\d{1,5})?$/.exec(value)
+  if (bracketed) return isIP(bracketed[1]!) === 6 ? bracketed[1] : undefined
+  const withPort = /^([^:]+):\d{1,5}$/.exec(value)
+  if (withPort) return isIP(withPort[1]!) === 4 ? withPort[1] : undefined
+  return undefined
+}
+
+export function getClientIp(c: Context, trustedProxyIps: readonly string[] = []): string {
   const socket = (c.env as any)?.incoming?.socket
-  return socket?.remoteAddress || 'unknown'
+  const peer = socket?.remoteAddress || 'unknown'
+  // Only a configured proxy may assert the forwarding chain. Walk from the
+  // socket toward the client and stop at the first hop no trusted proxy
+  // vouches for; entries further left are client-controlled and ignored.
+  if (!trustedProxyIps.includes(peer)) return peer
+  const forwarded = c.req.header('x-forwarded-for')
+  if (!forwarded) return peer
+  let client = peer
+  for (const entry of forwarded.split(',').reverse()) {
+    const ip = parseForwardedIp(entry)
+    if (!ip) return client
+    client = ip
+    if (!trustedProxyIps.includes(ip)) return ip
+  }
+  return client
 }
 
 export function applyRateLimiting(
   c: Context,
   rateLimitStore: Map<string, { count: number; resetAt: number }>,
-  config: { max?: number; windowMs?: number }
+  config: { max?: number; windowMs?: number; trustedProxyIps?: string[] }
 ): Response | void {
-  const ip = getClientIp(c)
+  const ip = getClientIp(c, config.trustedProxyIps)
   const max = config.max || 100
   const windowMs = config.windowMs || 60_000
   const now = Date.now()
