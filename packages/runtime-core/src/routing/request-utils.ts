@@ -8,6 +8,19 @@
 import type { HttpRequest, HttpResponse, FlashMessage } from './request-ports.js'
 
 const injectedCsrfTokens = new WeakMap<object, string>()
+const injectedClientIps = new WeakMap<object, string>()
+
+/**
+ * Attach the client IP a runtime resolved from a trusted source (socket peer,
+ * configured proxy chain, or platform header) to the raw request object.
+ */
+export function injectClientIpIntoRequest(request: object, ip: string): void {
+  if (ip) injectedClientIps.set(request, ip)
+}
+
+export function getInjectedClientIpFromRequest(request: object): string | undefined {
+  return injectedClientIps.get(request)
+}
 
 export function injectCsrfTokenIntoRequest(request: object, token: string): void {
   injectedCsrfTokens.set(request, token)
@@ -116,10 +129,12 @@ export function getCsrfTokenFromCookies(request: HttpRequest): string | undefine
   return cookies['csrf-token']
 }
 
+/**
+ * Client IP for audit records. Forwarding headers are client-controlled, so
+ * only the runtime-resolved `clientIp` is trusted.
+ */
 export function extractIp(request: HttpRequest): string {
-  return (request.headers['x-forwarded-for'] as string)?.split(',')[0] ||
-         (request.headers['x-real-ip'] as string) ||
-         'unknown'
+  return request.clientIp || 'unknown'
 }
 
 export function replacePlaceholders(template: string, values: Record<string, any>): string {

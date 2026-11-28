@@ -4,7 +4,7 @@
  * CloudFlare Workers adapter for Zebric runtime.
  */
 
-import { BlueprintParser, CommandExecutor, MetricsRegistry, instrumentQueries, ServiceRegistry, DomainError, ValidationFailureError, commandOperationId, detectFormat, ErrorSanitizer, HTMLRenderer, SessionManager, defaultTheme, getInjectedCsrfTokenFromRequest, injectCsrfTokenIntoRequest } from '@zebric/runtime-core'
+import { BlueprintParser, CommandExecutor, MetricsRegistry, instrumentQueries, ServiceRegistry, DomainError, ValidationFailureError, commandOperationId, detectFormat, ErrorSanitizer, HTMLRenderer, SessionManager, defaultTheme, getInjectedCsrfTokenFromRequest, injectCsrfTokenIntoRequest, injectClientIpIntoRequest } from '@zebric/runtime-core'
 import type { AuthProvider, Blueprint, Command, CommandHandler, EngineAPI, Plugin, SessionManagerPort, TemplateLoader, Theme, UserSession } from '@zebric/runtime-core'
 import { Hono } from 'hono'
 import { createPortableNotificationManager, type AdapterFactory, type NotificationManager } from '@zebric/notifications/portable'
@@ -433,6 +433,10 @@ export class ZebricWorkersEngine {
   private registerSecurityHeaders(): void {
     this.app.use('*', async (c, next) => {
       const start = this.metrics.now()
+      // Cloudflare's edge sets CF-Connecting-IP and overwrites any client-sent
+      // value, so it is the only address source trusted on Workers.
+      const clientIp = c.req.header('cf-connecting-ip')?.trim()
+      if (clientIp) injectClientIpIntoRequest(c.req.raw, clientIp)
       const requestId = c.req.header('x-request-id') || crypto.randomUUID()
       try { await next() }
       finally { this.metrics.recordRequest(c.req.routePath, c.res.status, this.metrics.now() - start) }

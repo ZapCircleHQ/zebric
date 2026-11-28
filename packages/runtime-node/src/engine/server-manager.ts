@@ -9,7 +9,7 @@ import {
   createHonoLoggerMiddleware,
 } from '@zebric/observability/hono'
 import type { AuthProvider, ExecutionObserverPort, SessionManager } from '@zebric/runtime-core'
-import { CommandExecutor, type Blueprint, type CommandHandler } from '@zebric/runtime-core'
+import { CommandExecutor, injectClientIpIntoRequest, type Blueprint, type CommandHandler } from '@zebric/runtime-core'
 import type { EngineConfig, EngineState } from '../types/index.js'
 import type { SchemaDiffResult } from '../database/index.js'
 import type { WorkflowManager } from '../workflows/index.js'
@@ -364,6 +364,8 @@ export class ServerManager {
 
       const now = this.metrics.now()
       const url = new URL(c.req.url)
+      const clientIp = getClientIp(c, this.config.dev?.rateLimit?.trustedProxyIps)
+      injectClientIpIntoRequest(c.req.raw, clientIp)
 
       this.tracer.startTrace(traceId, c.req.method, url.pathname)
       const spanId = this.tracer.startSpan(
@@ -374,7 +376,7 @@ export class ServerManager {
           method: c.req.method,
           url: c.req.url,
           headers: Array.from(c.req.raw.headers.keys()),
-          ip: getClientIp(c),
+          ip: clientIp,
           userAgent: c.req.header('user-agent'),
           requestId,
         }
@@ -383,6 +385,7 @@ export class ServerManager {
       const rateLimitResponse = applyRateLimiting(c, this.rateLimitStore, {
         max: this.config.dev?.rateLimit?.max,
         windowMs: this.config.dev?.rateLimit?.windowMs,
+        trustedProxyIps: this.config.dev?.rateLimit?.trustedProxyIps,
       })
       if (rateLimitResponse) {
         return rateLimitResponse

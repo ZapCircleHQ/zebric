@@ -10,6 +10,7 @@ import {
   type RuntimePorts,
   HTMLRenderer,
   getInjectedCsrfTokenFromRequest,
+  getInjectedClientIpFromRequest,
   type Theme,
   type ErrorSanitizer
 } from '@zebric/runtime-core'
@@ -171,7 +172,8 @@ export class BlueprintHttpAdapter implements HttpRequestAdapter {
       method: request.method,
       url: request.url,
       headers,
-      body
+      body,
+      clientIp: getInjectedClientIpFromRequest(request as object),
     }
   }
 

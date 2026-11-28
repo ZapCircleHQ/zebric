@@ -413,7 +413,8 @@ export class AuditLogger {
       actorId: session?.actor?.id ?? session?.user?.id,
       agentId: session?.actor?.type === 'agent' ? session.actor.id : undefined,
       credentialId: session?.actor?.credentialId,
-      ipAddress: request?.ip || request?.headers?.['x-forwarded-for'],
+      // Forwarding headers are client-controlled; only a runtime-resolved IP is recorded.
+      ipAddress: request?.clientIp || request?.ip,
       userAgent: request?.headers?.['user-agent'],
     }
   }

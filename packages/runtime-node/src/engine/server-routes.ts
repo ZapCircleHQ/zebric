@@ -298,6 +298,16 @@ async function createAuthRenderer(blueprint: Blueprint, config: EngineConfig) {
   return new HTMLRenderer(blueprint, config.theme, undefined, templateLoader)
 }
 
+/**
+ * Client-safe error details: 4xx messages (validation, access, not found)
+ * explain the request problem; 5xx messages may expose internals and stay
+ * in server logs only.
+ */
+export function clientErrorDetails(error: unknown, status: number): { details?: string } {
+  if (status >= 500) return {}
+  return { details: error instanceof Error ? error.message : 'Unknown error' }
+}
+
 export function registerAuthRoutes(app: Hono, authProvider: AuthProvider): void {
   app.all('/api/auth/*', async (c) => {
     try {
@@ -309,7 +319,6 @@ export function registerAuthRoutes(app: Hono, authProvider: AuthProvider): void 
       return Response.json(
         {
           error: 'Authentication failed',
-          details: error instanceof Error ? error.message : 'Unknown error'
         },
         { status: 500 }
       )
@@ -381,7 +390,6 @@ export function registerWebhookRoutes(app: Hono, workflowManager?: WorkflowManag
       return Response.json(
         {
           error: 'Failed to trigger workflow',
-          details: error instanceof Error ? error.message : 'Unknown error'
         },
         { status: 500 }
       )
@@ -632,7 +640,6 @@ export function registerActionRoutes(
         return Response.json(
           {
             error: 'Failed to trigger action',
-            details: error instanceof Error ? error.message : 'Unknown error',
             message: errorMsg,
             redirect: fallbackRedirect
           },
@@ -976,10 +983,7 @@ export function registerAPIRoutes(
       } catch (error) {
         console.error(`Create ${entity.name} error:`, error)
         return Response.json(
-          {
-            error: 'Create failed',
-            details: error instanceof Error ? error.message : 'Unknown error'
-          },
+          { error: 'Create failed', ...clientErrorDetails(error, entityApiErrorStatus(error)) },
           { status: entityApiErrorStatus(error) }
         )
       }
@@ -1006,10 +1010,7 @@ export function registerAPIRoutes(
       } catch (error) {
         console.error(`List ${entity.name} error:`, error)
         return Response.json(
-          {
-            error: 'List failed',
-            details: error instanceof Error ? error.message : 'Unknown error'
-          },
+          { error: 'List failed', ...clientErrorDetails(error, entityApiErrorStatus(error)) },
           { status: entityApiErrorStatus(error) }
         )
       }
@@ -1028,10 +1029,7 @@ export function registerAPIRoutes(
       } catch (error) {
         console.error(`Find ${entity.name} error:`, error)
         return Response.json(
-          {
-            error: 'Find failed',
-            details: error instanceof Error ? error.message : 'Unknown error'
-          },
+          { error: 'Find failed', ...clientErrorDetails(error, entityApiErrorStatus(error)) },
           { status: entityApiErrorStatus(error) }
         )
       }
@@ -1057,13 +1055,9 @@ export function registerAPIRoutes(
         return Response.json(result)
       } catch (error) {
         console.error(`Update ${entity.name} error:`, error)
-        const errorMessage = error instanceof Error ? error.message : 'Unknown error'
         const statusCode = entityApiErrorStatus(error)
         return Response.json(
-          {
-            error: 'Update failed',
-            details: errorMessage
-          },
+          { error: 'Update failed', ...clientErrorDetails(error, statusCode) },
           { status: statusCode }
         )
       }
@@ -1089,10 +1083,7 @@ export function registerAPIRoutes(
       } catch (error) {
         console.error(`Delete ${entity.name} error:`, error)
         return Response.json(
-          {
-            error: 'Delete failed',
-            details: error instanceof Error ? error.message : 'Unknown error'
-          },
+          { error: 'Delete failed', ...clientErrorDetails(error, entityApiErrorStatus(error)) },
           { status: entityApiErrorStatus(error) }
         )
       }

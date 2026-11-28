@@ -45,7 +45,6 @@ export function registerWidgetRoutes(app: Hono, deps: WidgetRoutesDeps): void {
       return Response.json(
         {
           error: 'Widget event failed',
-          details: err instanceof Error ? err.message : 'Unknown error'
         },
         { status: 500 }
       )

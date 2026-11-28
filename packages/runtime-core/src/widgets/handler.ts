@@ -34,23 +34,30 @@ export async function handleWidgetEvent(
     return { status: 400, body: { error: 'Invalid widget event' } }
   }
 
+  const event = { page: body.page, event: body.event, row: body.row, ctx: body.ctx || {} }
+  if (!resolveWidgetEvent(blueprint, event, {})) {
+    return { status: 400, body: { error: `Unknown widget event: ${body.event}` } }
+  }
+
+  const page = blueprint.pages.find(page => page.path === body.page)!
   const session = deps.sessionManager ? await deps.sessionManager.getSession(request) : null
+  if (!session && page.auth !== 'none' && page.auth !== 'optional') {
+    return { status: 401, body: { error: 'Authentication required' } }
+  }
 
   // Load the current record so `$row.<field>` placeholders can read it.
   let row: Record<string, any> = {}
   try {
     const existing = await deps.queryExecutor.findById(body.row.entity, body.row.id, { session })
-    if (existing) row = existing
-  } catch {
-    // Tolerate missing — the row may have been created out-of-band.
+    if (!existing) return { status: 404, body: { error: 'Widget record unavailable' } }
+    row = existing
+  } catch (err) {
+    // Keep the client response opaque, but don't hide storage failures from operators.
+    console.error(`widget event: failed to load ${body.row.entity} record`, err)
+    return { status: 404, body: { error: 'Widget record unavailable' } }
   }
 
-  const resolved = resolveWidgetEvent(blueprint, {
-    page: body.page,
-    event: body.event,
-    row: body.row,
-    ctx: body.ctx || {},
-  }, row)
+  const resolved = resolveWidgetEvent(blueprint, event, row)
 
   if (!resolved) {
     return { status: 400, body: { error: `Unknown widget event: ${body.event}` } }

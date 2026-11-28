@@ -39,6 +39,30 @@ npx zebric dev --blueprint blueprint.toml --port 3000
 - Built-in audit logging and metrics
 - Durable workflows with database checkpoints, leases, retries, and delays
 
+## Client IP and reverse proxies
+
+The runtime resolves one client IP per request and uses it for rate limiting,
+trace spans and audit records. By default that is the socket peer address;
+`X-Forwarded-For` and `X-Real-IP` are ignored because any client can set them.
+
+Behind a reverse proxy, set `dev.rateLimit.trustedProxyIps` to the proxy's exact
+socket IP addresses (including IPv4-mapped IPv6 forms such as
+`::ffff:10.0.0.1` where your platform reports them):
+
+```typescript
+new ZebricEngine({
+  blueprintPath: './blueprint.toml',
+  dev: { rateLimit: { trustedProxyIps: ['10.0.0.1'] } },
+})
+```
+
+Only these peers may supply `X-Forwarded-For`. The runtime walks the header from
+right to left, skipping trusted proxies, and uses the first address outside the
+list. It stops at the first entry that is not an IP address, so values a client
+prepended to the header are never used. Entries with ports (`198.51.100.1:5123`)
+and bracketed IPv6 (`[2001:db8::1]:443`) are accepted. Configure the proxy to
+append the client address (or replace the header) before forwarding requests.
+
 ## Workflows
 
 Node uses SQLite or PostgreSQL to persist workflow submissions, immutable workflow definitions,

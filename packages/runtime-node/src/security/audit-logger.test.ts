@@ -83,3 +83,21 @@ describe('AuditLogger agent attribution', () => {
   })
 
 })
+
+describe('AuditLogger.extractContext', () => {
+  it('does not record client-supplied forwarding headers as the IP address', () => {
+    const context = AuditLogger.extractContext(null, {
+      headers: { 'x-forwarded-for': '203.0.113.50', 'user-agent': 'test-agent' },
+    })
+    expect(context.ipAddress).toBeUndefined()
+    expect(context.userAgent).toBe('test-agent')
+  })
+
+  it('records the runtime-resolved client IP', () => {
+    const context = AuditLogger.extractContext(null, {
+      clientIp: '198.51.100.7',
+      headers: { 'x-forwarded-for': '203.0.113.50' },
+    })
+    expect(context.ipAddress).toBe('198.51.100.7')
+  })
+})

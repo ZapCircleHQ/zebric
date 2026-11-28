@@ -12,6 +12,6 @@
   "repository": { "type": "git", "url": "https://github.com/ZapCircleHQ/zebric.git", "directory": "packages/mcp-apps" },
   "scripts": { "build": "tsc", "test": "vitest run", "lint": "eslint src --ext .ts" },
   "dependencies": { "@zebric/mcp-server": "workspace:*", "@zebric/runtime-core": "workspace:*" },
-  "devDependencies": { "@modelcontextprotocol/sdk": "^1.32.1", "@types/node": "^22.19.17", "typescript": "^6.0.3", "vitest": "^4.1.12", "zod": "^4.3.6" },
+  "devDependencies": { "@modelcontextprotocol/sdk": "^1.32.1", "@types/node": "^22.19.17", "typescript": "^6.0.3", "vitest": "^4.1.12", "zod": "^4.6.7" },
   "engines": { "node": ">=22.0.0" }
 }

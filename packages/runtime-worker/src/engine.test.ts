@@ -650,11 +650,13 @@ describe('ZebricWorkersEngine', () => {
         {
           path: '/',
           title: 'Board',
+          auth: 'optional',
           widget: {
             kind: 'board',
             entity: 'Issue',
             group_by: 'columnId',
             column_entity: 'Column',
+            card: { toggles: [{ field: 'important' }] },
             on_toggle: { update: { '$field': '!$row.$field' } },
             on_move: { update: { columnId: '$to.id', position: '$index' } },
           },
@@ -662,6 +664,7 @@ describe('ZebricWorkersEngine', () => {
         {
           path: '/people',
           title: 'Search',
+          auth: 'optional',
           widget: {
             kind: 'lookup',
             entity: 'Customer',
@@ -671,6 +674,22 @@ describe('ZebricWorkersEngine', () => {
         },
       ],
     }
+
+    it('requires authentication for protected widget and lookup pages', async () => {
+      const secured = structuredClone(widgetBlueprint)
+      for (const page of secured.pages) delete page.auth
+      const widgetEngine = new ZebricWorkersEngine({
+        env: { DB: new MockD1Database() } as any, blueprint: secured,
+      })
+      const event = await widgetEngine.fetch(new Request('https://example.com/_widget/event', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ page: '/', event: 'toggle', row: { entity: 'Issue', id: 'iss-1' },
+          ctx: { field: 'important' } }),
+      }))
+      expect(event.status).toBe(401)
+      const search = await widgetEngine.fetch(new Request('https://example.com/_widget/search?page=/people&q=smi'))
+      expect(search.status).toBe(401)
+    })
 
     it('handles a widget toggle event', async () => {
       const widgetEngine = new ZebricWorkersEngine({
@@ -872,4 +891,33 @@ describe('createWorkerHandler', () => {
 
     expect(handler).toBeDefined()
   })
+
+  describe('client IP resolution', () => {
+    const pageBlueprint = {
+      version: '0.3.0',
+      project: { name: 'ip-app', version: '1.0.0', runtime: { min_version: '0.2.0' } },
+      entities: [{ name: 'post', fields: [{ name: 'title', type: 'Text', required: true }] }],
+      pages: [{ path: '/about', title: 'About', auth: 'none', layout: 'list', queries: {} }],
+    }
+
+    async function auditedIp(headers: Record<string, string>) {
+      const pageEngine = new ZebricWorkersEngine({ env: { DB: new MockD1Database() } as any, blueprint: pageBlueprint as any })
+      const log = vi.spyOn((pageEngine as any).securityAudit, 'log')
+      await pageEngine.fetch(new Request('https://example.com/about', { headers }))
+      return log.mock.calls.map(([entry]: any[]) => entry.ipAddress).filter(Boolean)
+    }
+
+    it('records the Cloudflare-provided client IP, not forwarding headers', async () => {
+      const ips = await auditedIp({ 'cf-connecting-ip': '198.51.100.30', 'x-forwarded-for': '203.0.113.50' })
+      expect(ips).toContain('198.51.100.30')
+      expect(ips).not.toContain('203.0.113.50')
+    })
+
+    it('does not trust X-Forwarded-For when Cloudflare did not supply an address', async () => {
+      const ips = await auditedIp({ 'x-forwarded-for': '203.0.113.50', 'x-real-ip': '203.0.113.51' })
+      expect(ips).not.toContain('203.0.113.50')
+      expect(ips).not.toContain('203.0.113.51')
+    })
+  })
+
 })
