@@ -1,5 +1,14 @@
 # @zebric/cli
 
+## 0.11.1
+
+### Patch Changes
+
+- Updated dependencies [a6b420d]
+  - @zebric/runtime-core@0.11.1
+  - @zebric/runtime-node@0.11.1
+  - create-zebric@0.11.1
+
 ## 0.11.0
 
 ### Minor Changes
