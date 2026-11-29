@@ -25,6 +25,7 @@ export default defineConfig({
 				},
 			],
 			components: {
+				Head: './src/components/ZebricHead.astro',
 				Header: './src/components/ZebricHeader.astro',
 				SiteTitle: './src/components/ZebricSiteTitle.astro',
 			},
@@ -67,6 +68,7 @@ export default defineConfig({
 							],
 						},
 						{ label: 'Workflows & Notifications', slug: 'building/workflows' },
+						{ label: 'Blueprint Diagrams', slug: 'building/diagrams' },
 						{ label: 'Security & Auth', slug: 'building/security' },
 						{ label: 'File Uploads', slug: 'building/file-uploads' },
 					],

@@ -28,7 +28,7 @@ it, a README, and a `.gitignore`. No AI credentials are needed.
 
 ### Blueprint selection
 
-For `dev`, `validate`, and `audit`, `--blueprint <path>` takes precedence. Without
+For `dev`, `validate`, `audit`, and `diagram`, `--blueprint <path>` takes precedence. Without
 it, the command uses the only `blueprint.toml` or `blueprint.json` in the current
 directory. Both files present is an error requiring an explicit choice. Neither
 file present is an error with guidance to select a file or run `init`.
@@ -142,6 +142,32 @@ by `zebric audit --output`. Use the repository scripts to check or update them.
 CI never updates snapshots: missing files, changed findings, removed findings, and
 added or removed entrypoints require an explicit, reviewed snapshot update. A
 matching snapshot acknowledges existing findings; it does not assert a clean audit.
+
+### `zebric diagram` (prototype)
+
+Generate a static diagram from a validated blueprint without starting the app.
+See [Blueprint Diagrams](/building/diagrams/) for rendered lifecycle and workflow
+examples and the limits of static inference.
+
+```bash
+zebric diagram --blueprint blueprint.toml --entity Message
+zebric diagram --blueprint blueprint.toml --view workflow --workflow SendApprovedEmail
+```
+
+| Flag | Default | Description |
+|------|---------|-------------|
+| `-b, --blueprint <path>` | Auto-detect | TOML or JSON blueprint |
+| `--view <lifecycle\|workflow>` | `lifecycle` | Diagram view |
+| `--entity <name>` | — | Required for lifecycle view |
+| `--field <name>` | `status` | Lifecycle field |
+| `--workflow <name>` | — | Required for workflow view |
+| `--format <mermaid\|json>` | `mermaid` | Mermaid flowchart or graph data |
+| `--output <path>` | — | Write output to a file instead of stdout |
+
+Lifecycle view rejects `--workflow`; workflow view rejects `--entity` and
+`--field`. Invalid selectors, invalid blueprints, and file errors return exit
+status 1. Dynamic destinations and unresolved source states are labeled in the
+diagram; JSON retains declarations and source paths into the composed blueprint.
 
 ## Environment Variables
 

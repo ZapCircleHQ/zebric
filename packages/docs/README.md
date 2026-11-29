@@ -47,3 +47,20 @@ All commands are run from the root of the project, from a terminal:
 ## 👀 Want to learn more?
 
 Check out [Starlight’s docs](https://starlight.astro.build/), read [the Astro documentation](https://docs.astro.build), or jump into the [Astro Discord server](https://astro.build/chat).
+
+## Mermaid diagrams
+
+Fenced `mermaid` blocks in Markdown/MDX are rendered by
+`src/scripts/mermaid.ts`, loaded through the Starlight `Head` override. The script
+reads Expressive Code's `pre[data-language="mermaid"]` blocks, reconstructs their
+lines, and lazily imports the bundled Mermaid dependency. No external diagram
+CDN is required. Keep ordinary examples in their original language fences.
+
+Each rendered diagram retains a **Diagram source** disclosure. Without
+JavaScript, the original code block is visible. Rendering errors show the source
+and an error message. Theme changes rerender diagrams for light/dark mode.
+
+The examples at `/building/diagrams/` are generated from the issue-board
+blueprint. `tests/diagrams.test.mjs` compares their Mermaid source with the
+exporter output to prevent drift. After changing the exporter, build
+`@zebric/runtime-core` before running the docs tests.
