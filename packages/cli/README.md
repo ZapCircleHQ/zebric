@@ -34,7 +34,7 @@ files, and symlink destinations are refused. No AI credential is needed.
 
 ### Blueprint selection
 
-`dev`, `validate`, and `audit` automatically use the only `blueprint.toml` or
+`dev`, `validate`, `audit`, and `diagram` automatically use the only `blueprint.toml` or
 `blueprint.json` in the current directory. If both exist, specify `--blueprint`;
 if neither exists, select an existing file or create a project with `init`.
 Explicit paths always take precedence.
@@ -94,3 +94,49 @@ Full docs at [docs.zebric.dev](https://docs.zebric.dev)
 ## License
 
 MIT
+
+### `zebric diagram` (prototype)
+
+Generate a read-only diagram from a validated, composed blueprint. No server,
+database, handlers, or workflow effects are started. Blueprints remain the source
+of truth; regenerate output after changing them.
+
+```bash
+# One lifecycle field; defaults to status
+zebric diagram -b examples/crm/blueprint.toml --entity Message --output message.mmd
+zebric diagram -b examples/issue-board/blueprint.toml --entity Issue --field qaState
+
+# Normal workflow control flow, including branches and loops
+zebric diagram -b examples/issue-board/blueprint.toml --view workflow --workflow CompleteQA --output qa.mmd
+
+# Graph data with source paths and full declarations for inspection
+zebric diagram -b examples/crm/blueprint.toml --entity Message --format json --output message.json
+```
+
+Open `.mmd` output in a Mermaid viewer, or paste it into a fenced `mermaid` block
+in Markdown. Output goes to stdout unless `--output` is supplied. Selectors are
+case-sensitive. Lifecycle view requires `--entity`; workflow view requires
+`--workflow` and rejects entity/field selectors. Route mapping is outside this
+first prototype.
+
+Lifecycle nodes come from declared enum values and literal mutation values.
+Command guards support equality and membership through the existing expression
+parser, including conservative handling of AND/OR expressions. Workflow query
+writes use literal equality filters from the individual step's `where`; entry
+preconditions are retained as context because earlier steps can change state.
+Command steps are represented through their referenced commands' transitions.
+Workflow branch conditions and command policies are retained in JSON, rather
+than proven statically.
+
+Dashed edges and nodes marked unresolved indicate dynamic destinations, custom
+handlers, or source states that cannot be extracted. Solid lifecycle edges are
+inferences from declarations, not proof that a transition can run. The JSON
+`evidence` field distinguishes declared control flow, inferred state changes,
+and unresolved relationships; `source` arrays address the composed blueprint,
+not physical file lines. `details` retains declarations, including policy text.
+
+Unused enum values stay visible. Generic forms/APIs, custom code, external
+changes, and deleted records are not exhaustively modeled. Workflow diagrams
+show normal flow only; retries, timeout, failure paths, transaction boundaries,
+and authorization outcomes are not expanded. Disabled workflows are labeled.
+Treat generated diagrams as inspection aids, not formal state-machine specs.

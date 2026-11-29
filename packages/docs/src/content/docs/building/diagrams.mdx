@@ -1,0 +1,138 @@
+---
+title: Blueprint Diagrams
+description: Inspect entity lifecycles and workflow control flow with diagrams generated from Zebric blueprints.
+---
+
+Zebric's `diagram` command generates a read-only view of a blueprint. Use it to
+review lifecycle transitions or follow a workflow's steps without starting the
+application, connecting to a database, or executing side effects. Blueprints
+remain the source of truth: regenerate a diagram when its blueprint changes.
+
+:::note[Prototype availability]
+The diagram command is a prototype in the repository. Build the CLI and its
+workspace dependencies before trying these examples. From the repository root,
+use `node packages/cli/dist/index.js` in place of `zebric` if you do not have the
+workspace CLI on your path.
+:::
+
+## Inspect an entity lifecycle
+
+The [issue-board example](https://github.com/ZapCircleHQ/zebric/tree/main/examples/issue-board)
+tracks QA progress in `Issue.qaState`. Generate a lifecycle diagram from its
+workflow query filters and updates:
+
+```sh
+zebric diagram --blueprint examples/issue-board/blueprint.toml \
+  --entity Issue --field qaState --output issue-qa.mmd
+```
+
+The generated output renders as this diagram:
+
+```mermaid
+flowchart LR
+  %% Lifecycle: Issue.qaState
+  %% Static blueprint projection. Guards, policies, failures, and runtime data can prevent a depicted transition. Source paths address the composed blueprint.
+  %% Edges are inferred from command guards/mutations and workflow query writes. Dynamic values and custom handlers remain unresolved. Other write paths may exist#59; this is not an exhaustive state machine.
+  n0["ready_to_test"]
+  n1["testing"]
+  n2["needs_work"]
+  n3["qa_completed"]
+  n0 -->|"ClaimIssueForQA / step 1"| n1
+  n1 -->|"CompleteQA / step 2"| n3
+  n1 -->|"MarkQANeedsWork / step 2"| n2
+```
+
+`ClaimIssueForQA` updates an issue from `ready_to_test` to `testing`.
+`CompleteQA` and `MarkQANeedsWork` then update a testing issue to `qa_completed`
+or `needs_work`. The step's `where` filter provides the source state and its
+`data` provides the destination. Additional guards, such as the QA run identity,
+still apply at runtime.
+
+For command-based lifecycles, the exporter reads `availableWhen` guards and
+`mutations`. For example, the CRM blueprint's `ApproveOutreachMessage` command
+moves a message from `pending_review` to `approved`. Its authorization policy
+remains attached to the edge in JSON output.
+
+The lifecycle field defaults to `status`. Inspect the CRM example with:
+
+```sh
+zebric diagram --blueprint examples/crm/blueprint.toml --entity Message
+```
+
+## Follow a workflow
+
+A workflow diagram shows the trigger and normal control flow through its steps.
+Conditions branch into yes/no paths, loops return to their next item, and empty
+branches reconnect to the following step.
+
+```sh
+zebric diagram --blueprint examples/issue-board/blueprint.toml \
+  --view workflow --workflow CompleteQA --output complete-qa.mmd
+```
+
+```mermaid
+flowchart LR
+  %% Workflow: CompleteQA
+  %% Static blueprint projection. Guards, policies, failures, and runtime data can prevent a depicted transition. Source paths address the composed blueprint.
+  %% Shows normal control flow#59; retry, timeout, and failure paths are not expanded.
+  n0["CompleteQA#10;#123;#34;manual#34;:true#125;"]
+  n1["query: Column #40;find#41;"]
+  n2["query: Issue #40;update#41;"]
+  n3["query: QAResult #40;create#41;"]
+  n4["End"]
+  n0 -->|"precondition passes"| n1
+  n1 --> n2
+  n2 --> n3
+  n3 --> n4
+```
+
+`CompleteQA` finds the destination column, updates the issue, and creates a
+`QAResult` containing the test evidence. The blueprint marks this workflow as
+transactional. The diagram shows the normal step sequence; it does not expand
+transaction boundaries, retries, timeout, or failure paths.
+
+## Inspect the underlying graph
+
+Use JSON when you need source references, policies, and declarations alongside
+the diagram:
+
+```sh
+zebric diagram --blueprint examples/crm/blueprint.toml \
+  --entity Message --format json --output message-graph.json
+```
+
+Each node and edge contains a `source` array addressing the composed blueprint,
+including any imported fragments. These are object paths, not physical file
+locations. Edge `evidence` distinguishes declared workflow control flow,
+inferred lifecycle transitions, and unresolved dynamic relationships. The
+`details` property retains the associated declaration or workflow context.
+
+## Read diagrams with their limits
+
+- Enum values remain visible even when no transition references them.
+- Literal guards and mutation values produce inferred lifecycle edges.
+- Dynamic destinations, custom handlers, and unresolved source states produce
+  dashed edges and explicitly labeled unresolved nodes.
+- Workflow entry preconditions are retained as context; the exporter does not
+  assume those conditions remain true after earlier steps change a record.
+- Policies, branch conditions, and runtime data can prevent a depicted
+  transition. A diagram does not prove reachability or execution success.
+- Generic forms and APIs, custom code, external changes, and deleted records are
+  not exhaustively modeled. Route mapping is outside this first prototype.
+
+## Render Mermaid in these docs
+
+Markdown and MDX pages on this Astro site support fenced code blocks with the
+language `mermaid`. Paste the contents of a generated `.mmd` file inside that
+fence. Starlight preserves the source code, and the page renders a diagram above
+a **Diagram source** disclosure. Wide diagrams scroll horizontally on narrow
+screens. Ordinary code fences keep their normal syntax
+highlighting.
+
+The renderer loads Mermaid only when a page contains a Mermaid block and adapts
+to the site's light or dark theme. If JavaScript is disabled, the original code
+block remains readable. If rendering fails, the source is displayed with an
+error message.
+
+Related: [Domain Commands](/building/domain-commands/),
+[Workflows & Notifications](/building/workflows/), and [CLI reference](/reference/cli/).

@@ -9,7 +9,7 @@
 import { readFileSync } from 'node:fs'
 import { parsePort } from './dev-preflight.js'
 import { Command, Option } from 'commander'
-import { auditCommand, benchmarkCommand, devCommand, initCommand, validateCommand } from './commands/index.js'
+import { auditCommand, benchmarkCommand, devCommand, diagramCommand, initCommand, validateCommand } from './commands/index.js'
 
 function getCliVersion(): string {
   const packageJsonUrl = new URL('../package.json', import.meta.url)
@@ -69,6 +69,18 @@ program
   .option('--check <path>', 'Fail if the JSON snapshot differs from the report')
   .addOption(new Option('--fail-on <severity>', 'Fail at or above this severity').choices(['error', 'warning', 'info', 'none']).default('error'))
   .action(auditCommand)
+
+program
+  .command('diagram')
+  .description('Generate a static blueprint diagram (prototype)')
+  .option('-b, --blueprint <path>', 'Blueprint path (auto-detect TOML or JSON)')
+  .addOption(new Option('--view <view>', 'Diagram view').choices(['lifecycle', 'workflow']).default('lifecycle'))
+  .option('--entity <name>', 'Entity for lifecycle view')
+  .option('--field <name>', 'Lifecycle field (default: status)')
+  .option('--workflow <name>', 'Workflow for workflow view')
+  .addOption(new Option('--format <format>', 'Output format').choices(['mermaid', 'json']).default('mermaid'))
+  .option('--output <path>', 'Write diagram to a file')
+  .action(diagramCommand)
 
 program
   .command('benchmark')

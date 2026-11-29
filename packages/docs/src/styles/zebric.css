@@ -396,3 +396,33 @@ html[data-has-hero] .main-pane main > .content-panel {
 		transition: none !important;
 	}
 }
+
+/* Mermaid diagrams retain their code block for copying and no-script access. */
+.mermaid-diagram {
+  margin-block: 1.5rem;
+  padding: 1rem;
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: 0.5rem;
+  background: var(--sl-color-bg);
+}
+
+.mermaid-viewport {
+  overflow-x: auto;
+  padding-block: 0.5rem;
+}
+
+.mermaid-viewport svg {
+  display: block;
+  min-width: 48rem;
+  height: auto;
+  margin-inline: auto;
+}
+
+.mermaid-diagram details {
+  margin-top: 1rem;
+}
+
+.mermaid-diagram summary {
+  cursor: pointer;
+  color: var(--sl-color-text-accent);
+}
